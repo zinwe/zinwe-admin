@@ -18,7 +18,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorState, LoadingState } from "../components/States";
 import { useToast } from "../components/Toast";
 import { dayTime } from "./inbox/format";
-import { contextLine, KIND_CHIP, kindOf, KINDS } from "./issueKind";
+import { contextLine, filterRows, KIND_CHIP, kindOf, KINDS, parseKind, statusCounts } from "./issueKind";
 import "../styles/issues.css";
 
 const STATUSES: [IssueStatus, string, string][] = [
@@ -85,6 +85,7 @@ function IssueCard({ row, onChange }: { row: IssueRow; onChange: (row: IssueRow)
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const src = sourceOf(row);
+  const kindKey = kindOf(row);
   const customer = row.customer;
   const ownerName = customer ? customer.full_name || customer.email : "";
   // Email only reaches an owner who agreed; member and staff reports never email anyone.
@@ -141,7 +142,7 @@ function IssueCard({ row, onChange }: { row: IssueRow; onChange: (row: IssueRow)
           </span>
         </div>
         <span className="iss__pills">
-          {KIND_CHIP[kindOf(row)] ? <span className={`pill iss-kind--${kindOf(row)}`}>{KIND_CHIP[kindOf(row)]}</span> : null}
+          {KIND_CHIP[kindKey] ? <span className={`pill iss-kind--${kindKey}`}>{KIND_CHIP[kindKey]}</span> : null}
           <span className={`pill iss-src--${src}`}>{SOURCE_LABEL[src]}</span>
           <span className={`pill ${TONE[row.status]}`}>{LABEL[row.status]}</span>
         </span>
@@ -225,8 +226,7 @@ export function IssuesPage(): ReactElement {
   const [params, setParams] = useSearchParams();
   const rawSource = params.get("source");
   const source = SOURCES.some(([k]) => k === rawSource) ? (rawSource as IssueSource) : null;
-  const rawKind = params.get("kind");
-  const kind = KINDS.some(([k]) => k === rawKind) ? (rawKind as IssueKind) : null;
+  const kind = parseKind(params.get("kind"));
   const loader = useCallback(() => getIssues(source ?? undefined), [source]);
   const { data, error, pending, reload, setData } = useLoad(loader);
   const [filter, setFilter] = useState<IssueStatus | "open" | "all">("open");
@@ -244,14 +244,8 @@ export function IssuesPage(): ReactElement {
     setParams(p, { replace: true });
   };
 
-  const rows = (data?.rows ?? []).filter(
-    (r) =>
-      (!kind || kindOf(r) === kind) &&
-      // An older server ignores ?source=: filter here too.
-      (!source || sourceOf(r) === source) &&
-      (filter === "all" ? true : filter === "open" ? r.status === "new" || r.status === "looking" : r.status === filter),
-  );
-  const counts = data?.counts;
+  const rows = filterRows(data?.rows ?? [], { kind, source, status: filter });
+  const counts = data ? (statusCounts(data.rows, data.counts, kind, source) as Record<IssueStatus, number>) : undefined;
   const update = (next: IssueRow) => {
     if (!data) return;
     const old = data.rows.find((r) => r.id === next.id);

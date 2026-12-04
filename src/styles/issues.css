@@ -137,8 +137,9 @@
 }
 
 .pill.iss-kind--question {
-  background: var(--surface-2);
-  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--warn);
+  color: var(--ink);
 }
 
 .pill.iss-kind--idea {
