@@ -135,3 +135,14 @@
   align-self: center;
   margin-right: 4px;
 }
+
+.pill.iss-kind--question {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.pill.iss-kind--idea {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--ink);
+}

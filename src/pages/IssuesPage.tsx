@@ -6,6 +6,7 @@ import {
   getIssues,
   replyToIssue,
   setIssueStatus,
+  type IssueKind,
   type IssueRow,
   type IssueSource,
   type IssueStatus,
@@ -17,6 +18,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ErrorState, LoadingState } from "../components/States";
 import { useToast } from "../components/Toast";
 import { dayTime } from "./inbox/format";
+import { contextLine, KIND_CHIP, kindOf, KINDS } from "./issueKind";
 import "../styles/issues.css";
 
 const STATUSES: [IssueStatus, string, string][] = [
@@ -44,12 +46,6 @@ function whereOf(row: IssueRow): string {
   if (src === "staff") return `Admin (${row.page || "/"})`;
   if (src === "member") return row.page ? `Windows app → ${row.page}` : "Windows app";
   return pageName(row.page || "/app");
-}
-
-/** "Chrome 131 · Windows · 1366x768 window" from what the browser sent. */
-function contextLine(c: Record<string, string>): string {
-  return [c.browser, c.platform, c.viewport ? `${c.viewport} window` : "", c.screen ? `${c.screen} screen` : "",
-    c.language, c.timezone, c.online === "no" ? "offline" : ""].filter(Boolean).join(" · ");
 }
 
 /** The screenshot, fetched with the staff token on first open; "Open full size" for zooming. */
@@ -145,6 +141,7 @@ function IssueCard({ row, onChange }: { row: IssueRow; onChange: (row: IssueRow)
           </span>
         </div>
         <span className="iss__pills">
+          {KIND_CHIP[kindOf(row)] ? <span className={`pill iss-kind--${kindOf(row)}`}>{KIND_CHIP[kindOf(row)]}</span> : null}
           <span className={`pill iss-src--${src}`}>{SOURCE_LABEL[src]}</span>
           <span className={`pill ${TONE[row.status]}`}>{LABEL[row.status]}</span>
         </span>
@@ -228,6 +225,8 @@ export function IssuesPage(): ReactElement {
   const [params, setParams] = useSearchParams();
   const rawSource = params.get("source");
   const source = SOURCES.some(([k]) => k === rawSource) ? (rawSource as IssueSource) : null;
+  const rawKind = params.get("kind");
+  const kind = KINDS.some(([k]) => k === rawKind) ? (rawKind as IssueKind) : null;
   const loader = useCallback(() => getIssues(source ?? undefined), [source]);
   const { data, error, pending, reload, setData } = useLoad(loader);
   const [filter, setFilter] = useState<IssueStatus | "open" | "all">("open");
@@ -238,8 +237,16 @@ export function IssuesPage(): ReactElement {
     setParams(p, { replace: true });
   };
 
+  const pickKind = (next: IssueKind | null) => {
+    const p = new URLSearchParams(params);
+    if (next) p.set("kind", next);
+    else p.delete("kind");
+    setParams(p, { replace: true });
+  };
+
   const rows = (data?.rows ?? []).filter(
     (r) =>
+      (!kind || kindOf(r) === kind) &&
       // An older server ignores ?source=: filter here too.
       (!source || sourceOf(r) === source) &&
       (filter === "all" ? true : filter === "open" ? r.status === "new" || r.status === "looking" : r.status === filter),
@@ -260,7 +267,7 @@ export function IssuesPage(): ReactElement {
     <>
       <PageHeader
         title="Issues"
-        subtitle="Problems owners reported from their dashboard, members from the Windows app and staff from this panel. Reproduce, fix, then mark Fixed: owners who agreed get an email."
+        subtitle="Problems, questions and feature requests: owners from their dashboard, members from the Windows app and staff from this panel. Reproduce, fix, then mark Fixed: owners who agreed get an email."
         onReload={reload}
         pending={pending}
       />
@@ -268,6 +275,14 @@ export function IssuesPage(): ReactElement {
         <span className="k">From</span>
         {([[null, "Everyone"], ...SOURCES] as [IssueSource | null, string][]).map(([k, l]) => (
           <button key={l} type="button" className={`chip${source === k ? " on" : ""}`} aria-pressed={source === k} onClick={() => pickSource(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="fr iss-filter" role="group" aria-label="Kind">
+        <span className="k">Kind</span>
+        {([[null, "All"], ...KINDS] as [IssueKind | null, string][]).map(([k, l]) => (
+          <button key={l} type="button" className={`chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => pickKind(k)}>
             {l}
           </button>
         ))}
