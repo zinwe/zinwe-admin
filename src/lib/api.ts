@@ -340,6 +340,8 @@ export const getFeedback = () =>
 export type IssueStatus = "new" | "looking" | "fixed" | "closed";
 /** Who reported it (v1.3.3): an owner from the dashboard, a member from the Windows app, or staff from this panel. */
 export type IssueSource = "owner" | "member" | "staff";
+/** What a report is (v1.6): a problem, a question or a feature request. A missing kind means "problem". */
+export type IssueKind = "problem" | "question" | "idea";
 
 export interface IssueRow {
   id: number;
@@ -364,6 +366,8 @@ export interface IssueRow {
   member_name?: string | null;
   /** Staff reports: who sent it. */
   reporter_email?: string | null;
+  /** v1.6 and later; older servers send none (treat as "problem"). */
+  kind?: IssueKind;
 }
 
 export const getIssues = (source?: IssueSource) =>
